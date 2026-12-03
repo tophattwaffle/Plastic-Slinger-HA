@@ -250,3 +250,41 @@ async def test_notification_image_proxy_view_serves_jpeg(hass: HomeAssistant, ai
     assert resp.status == 200
     assert resp.headers.get("Content-Type") == "image/jpeg"
     assert await resp.read() == jpeg_bytes
+
+
+async def test_busy_printer_and_status_colors_preserved_across_dismiss(hass: HomeAssistant, aioclient_mock) -> None:
+    custom_colors = {
+        "printing": "#3ab0c7",
+        "complete": "#22c55e",
+        "paused": "#eab308",
+        "busy": "#eab308",
+        "failed": "#ef4444",
+    }
+    printers = [
+        printer_tile(4, "PrinterC", status="busy", progress=0, remaining_seconds=None, can_dismiss=False),
+        printer_tile(5, "PrinterB", status="complete", progress=100, remaining_seconds=0, can_dismiss=True),
+    ]
+    mock_service(aioclient_mock, printers, status_colors=custom_colors)
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=URL, data={CONF_URL: URL, CONF_API_KEY: API_KEY, CONF_VERIFY_SSL: True}
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = hass.states.get("sensor.plastic_slinger_active_prints")
+    assert state is not None
+    assert state.state == "2"
+    assert state.attributes["busy_count"] == 1
+    assert state.attributes["status_colors"] == custom_colors
+    assert state.attributes["status_colors"]["busy"] == "#eab308"
+    assert [p["status"] for p in state.attributes["printers"]] == ["busy", "complete"]
+
+    aioclient_mock.post(f"{URL}/api/v1/glance/5/dismiss", json={"printer_id": 5, "dismissed": True})
+    await hass.services.async_call(DOMAIN, "dismiss_print", {"printer_id": 5}, blocking=True)
+
+    state = hass.states.get("sensor.plastic_slinger_active_prints")
+    assert state.state == "1"
+    assert state.attributes["busy_count"] == 1
+    assert state.attributes["complete_count"] == 0
+    assert [p["id"] for p in state.attributes["printers"]] == [4]

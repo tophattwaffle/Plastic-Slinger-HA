@@ -19,6 +19,7 @@ _PAYLOAD_ATTRIBUTES = (
     "active_count",
     "printing_count",
     "paused_count",
+    "busy_count",
     "complete_count",
     "failed_count",
     "printers",
