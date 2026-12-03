@@ -23,6 +23,7 @@ DEFAULT_STATUS_COLORS = {
     "printing": "#8b4ce8",
     "complete": "#1ca87a",
     "paused": "#f37920",
+    "busy": "#f37920",
     "failed": "#e3342a",
 }
 
@@ -46,6 +47,7 @@ def printer_tile(
         "printing": "PRINTING",
         "complete": "COMPLETE",
         "paused": "PAUSED",
+        "busy": "BUSY",
         "failed": "FAILED",
     }
     return {
@@ -79,6 +81,7 @@ def glance_payload(
         "active_count": len(printers),
         "printing_count": sum(1 for p in printers if p.get("status") == "printing"),
         "paused_count": sum(1 for p in printers if p.get("status") == "paused"),
+        "busy_count": sum(1 for p in printers if p.get("status") == "busy"),
         "complete_count": sum(1 for p in printers if p.get("status") == "complete"),
         "failed_count": sum(1 for p in printers if p.get("status") == "failed"),
         "printers": printers,

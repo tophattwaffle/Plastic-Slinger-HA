@@ -16,7 +16,7 @@ The dashboard card that renders the 2-column 16:9 camera glance grid and native 
 
 - A device (**Plastic Slinger**) with two sensors:
   - **Active prints** (`sensor.plastic_slinger_active_prints`): its state is the number of printers currently shown on the
-    glance view (printing, paused, recently completed, or failed). Its attributes carry everything the
+    glance view (printing, paused, busy, recently completed, or failed). Its attributes carry everything the
     `plastic-slinger-glance-card` needs:
     - `printers`: pre-sorted list of active/held tiles (`id`, `name`, `machine_type`, `nozzle_variant`, `status`,
       `status_label`, `progress_percent`, `remaining_seconds`, `sub_text`, `file_name`, `is_powered_off`, `can_dismiss`,
@@ -24,9 +24,9 @@ The dashboard card that renders the 2-column 16:9 camera glance grid and native 
       `bed_target`, `chamber_temp`, `current_layer`, `total_layers`, `has_chamber_light`, `chamber_light_on`,
       `can_auto_unload`, `auto_unload_mode`, `can_skip_parts`, `bed_bounds`, `print_objects`), ordered by your **Glance
       sort order** setting (`Default` or `CompletionTime`).
-    - `status_colors`: `{ printing, complete, paused, failed }` from **Settings → Printer status colors & active prints
+    - `status_colors`: `{ printing, complete, paused, busy, failed }` from **Settings → Printer status colors & active prints
       glance**, so changing status colors in the app updates the card automatically.
-    - `printing_count`, `paused_count`, `complete_count`, `failed_count`, `sort_mode`, and `generated_at`.
+    - `printing_count`, `paused_count`, `busy_count`, `complete_count`, `failed_count`, `sort_mode`, and `generated_at`.
     - `printers` and `status_colors` are excluded from the Home Assistant recorder so history stays small.
   - **Notifications** (`sensor.plastic_slinger_notifications`): its state is the number of active alerts in the Plastic
     Slinger visual notification feed (**Settings → Notifications**). Its attributes carry everything the

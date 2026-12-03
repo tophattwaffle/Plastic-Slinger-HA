@@ -100,6 +100,7 @@ class PlasticSlingerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         updated["active_count"] = len(remaining)
         updated["printing_count"] = sum(1 for p in remaining if p.get("status") == "printing")
         updated["paused_count"] = sum(1 for p in remaining if p.get("status") == "paused")
+        updated["busy_count"] = sum(1 for p in remaining if p.get("status") == "busy")
         updated["complete_count"] = sum(1 for p in remaining if p.get("status") == "complete")
         updated["failed_count"] = sum(1 for p in remaining if p.get("status") == "failed")
         self.async_set_updated_data(updated)
