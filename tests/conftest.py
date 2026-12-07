@@ -142,12 +142,120 @@ def notification_item(
     }
 
 
+def to_make_row(
+    key: str = "row-1",
+    title: str = "Wave Stand | Extra Keywords",
+    short_title: str = "Wave Stand",
+    shop_id: str = "1001",
+    shop_name: str = "Main Shop",
+    listing_id: str = "5001",
+    effective_left: int = 2,
+    printing_units: int = 1,
+    still_needed_units: int = 1,
+    ship_by_ts: int | None = 1762400000,
+    active_prints: list[dict] | None = None,
+) -> dict:
+    prints = active_prints if active_prints is not None else []
+    has_active = len(prints) > 0
+    return {
+        "key": key,
+        "shop_id": shop_id,
+        "shop_name": shop_name,
+        "listing_id": listing_id,
+        "title": title,
+        "short_title": short_title,
+        "sku": "SKU-1",
+        "image_url": "https://example.invalid/item.jpg",
+        "quantity": effective_left,
+        "made": 0,
+        "left": effective_left,
+        "pending_made_adds": 0,
+        "effective_left": effective_left,
+        "printing_units": printing_units,
+        "still_needed_units": still_needed_units,
+        "has_active_prints": has_active,
+        "is_fully_printing": effective_left > 0 and still_needed_units == 0 and has_active,
+        "ship_by_ts": ship_by_ts,
+        "variations_text": "Color: Copper",
+        "variations": [
+            {
+                "property": "Color",
+                "value": "Copper",
+                "css_class": "colored metal",
+                "css_style": "--shine: 0.6;",
+                "inner_html": "",
+                "is_random": False,
+                "colors": [{"hex": ["#B87333"], "metallic": True}],
+            }
+        ],
+        "personalizations": [],
+        "resolved_colors": [{"hex": ["#B87333"], "metallic": True}],
+        "is_mapped": True,
+        "has_custom_per_order_part": False,
+        "needs_temp_file": False,
+        "active_prints": prints,
+        "file_sets": [],
+        "parts": [],
+        "items": [
+            {
+                "receipt_id": "9001",
+                "transaction_id": "9101",
+                "buyer_name": "Buyer One",
+                "quantity": effective_left,
+                "made_quantity": 0,
+                "pending_made_add": 0,
+                "effective_left": effective_left,
+                "has_temporary_mapping": False,
+                "ship_by_ts": ship_by_ts,
+            }
+        ],
+    }
+
+
+def to_make_payload(
+    rows: list[dict] | None = None,
+    status_colors: dict | None = None,
+    connection: str = "Connected",
+) -> dict:
+    items = rows or []
+    total_units = sum(int(r.get("effective_left", 0) or 0) for r in items)
+    printing_units = sum(int(r.get("printing_units", 0) or 0) for r in items)
+    still_needed_units = sum(int(r.get("still_needed_units", 0) or 0) for r in items)
+    shops_map: dict[str, dict] = {}
+    for r in items:
+        sid = str(r.get("shop_id") or "")
+        entry = shops_map.setdefault(
+            sid,
+            {"shop_id": sid, "shop_name": r.get("shop_name") or "", "row_count": 0, "units_left": 0},
+        )
+        entry["row_count"] += 1
+        entry["units_left"] += int(r.get("effective_left", 0) or 0)
+    return {
+        "generated_at": 1762390000,
+        "connection": connection,
+        "updated_at_ts": 1762389980,
+        "error": None,
+        "theme": {"status_colors": status_colors or DEFAULT_STATUS_COLORS},
+        "total_rows": len(items),
+        "total_effective_left": total_units,
+        "total_units_left": total_units,
+        "printing_units": printing_units,
+        "still_needed_units": still_needed_units,
+        "printing_rows": sum(1 for r in items if r.get("has_active_prints")),
+        "needs_print_rows": sum(1 for r in items if int(r.get("still_needed_units", 0) or 0) > 0),
+        "shops": sorted(shops_map.values(), key=lambda s: str(s.get("shop_name", "")).lower()),
+        "rows": items,
+    }
+
+
 def mock_service(
     aioclient_mock,
     printers: list[dict],
     status: int = 200,
     status_colors: dict | None = None,
     notifications: list[dict] | None = None,
+    to_make_rows: list[dict] | None = None,
+    to_make_status: int | None = None,
 ) -> None:
     aioclient_mock.clear_requests()
     aioclient_mock.get(
@@ -159,4 +267,10 @@ def mock_service(
         f"{URL}/api/v1/notifications?include_dismissed=false&limit=50",
         status=status if status == 401 else 200,
         json=notifications_payload(notifications, status_colors=status_colors),
+    )
+    eff_to_make_status = to_make_status if to_make_status is not None else (status if status == 401 else 200)
+    aioclient_mock.get(
+        f"{URL}/api/v1/to-make?compact=true",
+        status=eff_to_make_status,
+        json=to_make_payload(to_make_rows, status_colors=status_colors),
     )

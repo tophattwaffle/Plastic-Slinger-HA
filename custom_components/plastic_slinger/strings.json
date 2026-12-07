@@ -52,6 +52,9 @@
       },
       "notifications": {
         "name": "Notifications"
+      },
+      "to_make": {
+        "name": "To make"
       }
     }
   },

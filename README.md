@@ -14,7 +14,7 @@ The dashboard card that renders the 2-column 16:9 camera glance grid and native 
 
 ## What you get
 
-- A device (**Plastic Slinger**) with two sensors:
+- A device (**Plastic Slinger**) with three sensors:
   - **Active prints** (`sensor.plastic_slinger_active_prints`): its state is the number of printers currently shown on the
     glance view (printing, paused, busy, recently completed, or failed). Its attributes carry everything the
     `plastic-slinger-glance-card` needs:
@@ -22,12 +22,24 @@ The dashboard card that renders the 2-column 16:9 camera glance grid and native 
       `status_label`, `progress_percent`, `remaining_seconds`, `sub_text`, `file_name`, `is_powered_off`, `can_dismiss`,
       `ended_at_ts`, `camera_rotation`, `camera_flip_h`, `camera_flip_v`, `nozzle_temp`, `nozzle_target`, `bed_temp`,
       `bed_target`, `chamber_temp`, `current_layer`, `total_layers`, `has_chamber_light`, `chamber_light_on`,
-      `can_auto_unload`, `auto_unload_mode`, `can_skip_parts`, `bed_bounds`, `print_objects`), ordered by your **Glance
-      sort order** setting (`Default` or `CompletionTime`).
+      `can_auto_unload`, `auto_unload_mode`, `can_skip_parts`, `bed_bounds`, `print_objects`, and optional `to_make`
+      order context when the print belongs to a tracked To-Make order), ordered by your **Glance sort order** setting
+      (`Default` or `CompletionTime`).
     - `status_colors`: `{ printing, complete, paused, busy, failed }` from **Settings → Printer status colors & active prints
       glance**, so changing status colors in the app updates the card automatically.
     - `printing_count`, `paused_count`, `busy_count`, `complete_count`, `failed_count`, `sort_mode`, and `generated_at`.
     - `printers` and `status_colors` are excluded from the Home Assistant recorder so history stays small.
+  - **To make** (`sensor.plastic_slinger_to_make`): its state is the total number of units left to make (`units`) across
+    open To-Make rows (requires the **File management** module in Plastic Slinger; degrades cleanly to `0` /
+    `Unavailable` when File management is disabled). Its attributes carry everything the `plastic-slinger-to-make-card` needs:
+    - `rows`: To-Make rows sorted by ship-by urgency (`key`, `shop_id`, `shop_name`, `listing_id`, `title`,
+      `short_title`, `sku`, `image_url`, `quantity`, `made`, `left`, `effective_left`, `printing_units`,
+      `still_needed_units`, `has_active_prints`, `is_fully_printing`, `ship_by_ts`, styled `variations` and
+      `personalizations`, `resolved_colors`, `is_mapped`, `needs_temp_file`, `active_prints`, `file_sets`, `parts`,
+      `items`).
+    - `total_rows`, `total_units_left`, `printing_units`, `still_needed_units`, `printing_rows`, `needs_print_rows`,
+      `shops`, `connection`, `updated_at_ts`, and `status_colors`.
+    - `rows`, `shops`, and `status_colors` are excluded from the Home Assistant recorder.
   - **Notifications** (`sensor.plastic_slinger_notifications`): its state is the number of active alerts in the Plastic
     Slinger visual notification feed (**Settings → Notifications**). Its attributes carry everything the
     `plastic-slinger-notifications-card` needs:

@@ -11,7 +11,15 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.plastic_slinger.const import CONF_SCAN_INTERVAL, CONF_VERIFY_SSL, DOMAIN
 
-from .conftest import API_KEY, DEFAULT_STATUS_COLORS, URL, mock_service, notification_item, printer_tile
+from .conftest import (
+    API_KEY,
+    DEFAULT_STATUS_COLORS,
+    URL,
+    mock_service,
+    notification_item,
+    printer_tile,
+    to_make_row,
+)
 
 PRINTERS = [
     printer_tile(3, "PrinterA", status="printing", progress=48, remaining_seconds=1800, can_dismiss=False),
@@ -288,3 +296,116 @@ async def test_busy_printer_and_status_colors_preserved_across_dismiss(hass: Hom
     assert state.attributes["busy_count"] == 1
     assert state.attributes["complete_count"] == 0
     assert [p["id"] for p in state.attributes["printers"]] == [4]
+
+
+async def test_to_make_sensor_and_printer_to_make_metadata(hass: HomeAssistant, aioclient_mock) -> None:
+    printer_a = printer_tile(3, "PrinterA", status="printing", progress=48, remaining_seconds=1800)
+    printer_a["to_make"] = {
+        "row_key": "row-1",
+        "listing_id": "5001",
+        "title": "Wave Stand | Extra Keywords",
+        "short_title": "Wave Stand",
+        "part_id": 10,
+        "part_name": "Base",
+        "is_multi_part": True,
+        "units_per_print": 1,
+        "receipt_id": "9001",
+        "transaction_id": "9101",
+        "buyer_name": "Buyer One",
+        "ship_by_ts": 1762400000,
+        "variations": [],
+        "personalizations": [],
+        "resolved_colors": [{"hex": ["#B87333"], "metallic": True}],
+    }
+    rows = [
+        to_make_row(
+            key="row-1",
+            short_title="Wave Stand",
+            effective_left=2,
+            printing_units=1,
+            still_needed_units=1,
+            active_prints=[
+                {
+                    "run_id": 7,
+                    "printer_id": 3,
+                    "printer_name": "PrinterA",
+                    "machine_type": "CoreXY",
+                    "part_id": 10,
+                    "part_name": "Base",
+                    "file_name": "Wave.gcode",
+                    "status": "printing",
+                    "progress_percent": 48,
+                    "remaining_seconds": 1800,
+                    "sub_text": "30m left",
+                    "units_per_print": 1,
+                    "receipt_id": "9001",
+                    "transaction_id": "9101",
+                    "buyer_name": "Buyer One",
+                }
+            ],
+        ),
+        to_make_row(
+            key="row-2",
+            short_title="Card Holder",
+            shop_id="1002",
+            shop_name="Second Shop",
+            listing_id="5002",
+            effective_left=3,
+            printing_units=0,
+            still_needed_units=3,
+            active_prints=[],
+        ),
+    ]
+    mock_service(aioclient_mock, [printer_a], to_make_rows=rows)
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=URL, data={CONF_URL: URL, CONF_API_KEY: API_KEY, CONF_VERIFY_SSL: True}
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    to_make_state = hass.states.get("sensor.plastic_slinger_to_make")
+    assert to_make_state is not None
+    assert to_make_state.state == "5"
+    assert to_make_state.attributes["total_rows"] == 2
+    assert to_make_state.attributes["total_units_left"] == 5
+    assert to_make_state.attributes["printing_units"] == 1
+    assert to_make_state.attributes["still_needed_units"] == 4
+    assert to_make_state.attributes["printing_rows"] == 1
+    assert to_make_state.attributes["needs_print_rows"] == 2
+    assert to_make_state.attributes["connection"] == "Connected"
+    assert to_make_state.attributes["status_colors"] == DEFAULT_STATUS_COLORS
+    assert [s["shop_name"] for s in to_make_state.attributes["shops"]] == ["Main Shop", "Second Shop"]
+    assert [r["key"] for r in to_make_state.attributes["rows"]] == ["row-1", "row-2"]
+
+    entity = hass.data["entity_components"]["sensor"].get_entity("sensor.plastic_slinger_to_make")
+    assert "rows" in entity._unrecorded_attributes
+    assert "shops" in entity._unrecorded_attributes
+    assert "status_colors" in entity._unrecorded_attributes
+
+    # Glance printer preserves attached to_make order metadata
+    active_state = hass.states.get("sensor.plastic_slinger_active_prints")
+    assert active_state.attributes["printers"][0]["to_make"]["short_title"] == "Wave Stand"
+    assert active_state.attributes["printers"][0]["to_make"]["part_name"] == "Base"
+
+
+async def test_to_make_sensor_degrades_gracefully_when_file_management_disabled(
+    hass: HomeAssistant, aioclient_mock
+) -> None:
+    mock_service(aioclient_mock, PRINTERS, to_make_status=404)
+    entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=URL, data={CONF_URL: URL, CONF_API_KEY: API_KEY, CONF_VERIFY_SSL: True}
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    active_state = hass.states.get("sensor.plastic_slinger_active_prints")
+    assert active_state is not None
+    assert active_state.state == "2"
+
+    to_make_state = hass.states.get("sensor.plastic_slinger_to_make")
+    assert to_make_state is not None
+    assert to_make_state.state == "0"
+    assert to_make_state.attributes["connection"] == "Unavailable"
+    assert to_make_state.attributes["rows"] == []
