@@ -81,6 +81,10 @@ class PlasticSlingerApi:
             "GET", f"/notifications?include_dismissed={inc}&limit={int(limit)}"
         )
 
+    async def async_get_to_make(self) -> dict[str, Any]:
+        """Compact To-Make queue with active prints, styled pills, and summary counts."""
+        return await self._request_json("GET", "/to-make?compact=true")
+
     async def async_dismiss_notification(self, notification_id: int) -> dict[str, Any]:
         """Dismisses a single visual notification by ID."""
         return await self._request_json("POST", f"/notifications/{int(notification_id)}/dismiss")

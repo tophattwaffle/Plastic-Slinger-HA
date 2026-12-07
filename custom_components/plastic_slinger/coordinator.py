@@ -66,8 +66,43 @@ class PlasticSlingerCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 "notifications": [],
             }
 
+        try:
+            to_make_feed = await self.api.async_get_to_make()
+        except InvalidAuth as err:
+            raise ConfigEntryAuthFailed("The Plastic Slinger API key was rejected") from err
+        except NotFound:
+            to_make_feed = {
+                "connection": "Unavailable",
+                "total_rows": 0,
+                "total_units_left": 0,
+                "total_effective_left": 0,
+                "printing_units": 0,
+                "still_needed_units": 0,
+                "printing_rows": 0,
+                "needs_print_rows": 0,
+                "shops": [],
+                "rows": [],
+                "theme": {"status_colors": payload.get("status_colors") or {}},
+            }
+        except CannotConnect:
+            prev_to_make = (self.data or {}).get("to_make_feed")
+            to_make_feed = prev_to_make or {
+                "connection": "Unavailable",
+                "total_rows": 0,
+                "total_units_left": 0,
+                "total_effective_left": 0,
+                "printing_units": 0,
+                "still_needed_units": 0,
+                "printing_rows": 0,
+                "needs_print_rows": 0,
+                "shops": [],
+                "rows": [],
+                "theme": {"status_colors": payload.get("status_colors") or {}},
+            }
+
         payload = dict(payload)
         payload["notifications_feed"] = notifications_feed
+        payload["to_make_feed"] = to_make_feed
         self._last_success = dt_util.utcnow()
         return payload
 
